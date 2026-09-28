@@ -439,9 +439,13 @@ vers le Dock (à droite de la séparation, avec les applications).
 Un clic sur l'icône dans le Dock ouvre un Terminal dédié et lance AMC.
 Vous voyez les messages de démarrage (utile pour diagnostiquer un problème).
 
-> **Note** : si macOS affiche « application non vérifiée » au premier lancement,
-> faites **Ctrl + clic** sur l'icône > **Ouvrir** > **Ouvrir** pour la débloquer.
-> Cette fenêtre n'apparaît qu'une seule fois.
+> **Note** : au premier lancement, macOS demande l'autorisation
+> « *Auto Multiple Choice* souhaite contrôler *Terminal* » → cliquez sur
+> **OK**. Cette autorisation n'est demandée qu'une seule fois.
+>
+> Si vous voyez l'erreur « Finder n'est pas autorisé à ouvrir "(null)" »,
+> votre application a été générée par une ancienne version du script :
+> relancez `./create-app.sh` (ou `./create-app-web.sh`) pour la régénérer.
 
 ### Recréer l'application après un déplacement du dossier amc-docker
 

@@ -55,64 +55,51 @@ if [ ! -x "$LAUNCH_SCRIPT" ]; then
     chmod +x "$LAUNCH_SCRIPT"
 fi
 
-# ── Création de la structure .app ────────────────────────────
-echo -e "${GREEN}→ Création de la structure .app...${NC}"
+# ── Création de l'application ────────────────────────────────
+# On passe par `osacompile`, qui produit un vrai exécutable Mach-O
+# signé (ad hoc). Depuis macOS 15.1 (Sequoia/Tahoe), un bundle dont
+# l'exécutable est un simple script shell est refusé au lancement :
+# « Finder n'est pas autorisé à ouvrir "(null)" » (LS error -54,
+# puis échec launchd 162).
+echo -e "${GREEN}→ Création de l'application (osacompile)...${NC}"
 rm -rf "$APP_PATH"
-mkdir -p "$APP_PATH/Contents/MacOS"
-mkdir -p "$APP_PATH/Contents/Resources"
+mkdir -p "$HOME/Applications"
 
-# ── Info.plist ───────────────────────────────────────────────
-cat > "$APP_PATH/Contents/Info.plist" << PLIST
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
-  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>CFBundleExecutable</key>
-    <string>launcher</string>
-    <key>CFBundleIconFile</key>
-    <string>amc</string>
-    <key>CFBundleIdentifier</key>
-    <string>${BUNDLE_ID}</string>
-    <key>CFBundleName</key>
-    <string>${APP_NAME}</string>
-    <key>CFBundleDisplayName</key>
-    <string>${APP_NAME}</string>
-    <key>CFBundlePackageType</key>
-    <string>APPL</string>
-    <key>CFBundleShortVersionString</key>
-    <string>1.0</string>
-    <key>CFBundleVersion</key>
-    <string>1</string>
-    <!-- Indique que c'est une vraie app (icône dans le Dock) -->
-    <key>LSUIElement</key>
-    <false/>
-    <!-- Autorise le lancement depuis n'importe où -->
-    <key>LSEnvironment</key>
-    <dict>
-        <key>PATH</key>
-        <string>/usr/local/bin:/usr/bin:/bin:/opt/homebrew/bin</string>
-    </dict>
-</dict>
-</plist>
-PLIST
+# Commande shell exécutée dans le Terminal (logs visibles au 1er lancement)
+RUN_CMD="echo ''; echo '🚀  Démarrage de ${APP_NAME}…'; echo ''; cd \"${SCRIPT_DIR}\" && ./${LAUNCH_BASENAME}; echo ''; echo '✅  ${APP_NAME} terminé.'"
 
-# ── Exécutable principal ─────────────────────────────────────
-# Utilise AppleScript pour ouvrir un Terminal et lancer le lanceur
-# choisi. L'utilisateur voit les logs (utile au premier lancement).
-cat > "$APP_PATH/Contents/MacOS/launcher" << LAUNCHER
-#!/bin/bash
+# Échappement pour une chaîne AppleScript
+escape_as() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'; }
+RUN_CMD_AS="$(escape_as "$RUN_CMD")"
+APP_NAME_AS="$(escape_as "$APP_NAME")"
 
-# Ouvre un Terminal dédié et lance le script
-osascript << APPLESCRIPT
+TMP_APPLESCRIPT="$(mktemp -t amc-launcher).applescript"
+cat > "$TMP_APPLESCRIPT" << APPLESCRIPT
 tell application "Terminal"
-    activate
-    set newTab to do script "echo ''; echo '🚀  Démarrage de ${APP_NAME}…'; echo ''; cd \\"$SCRIPT_DIR\\" && ./$LAUNCH_BASENAME; echo ''; echo '✅  ${APP_NAME} terminé.'"
-    set custom title of newTab to "$APP_NAME"
+	activate
+	set newTab to do script "${RUN_CMD_AS}"
+	set custom title of newTab to "${APP_NAME_AS}"
 end tell
 APPLESCRIPT
-LAUNCHER
-chmod +x "$APP_PATH/Contents/MacOS/launcher"
+
+osacompile -o "$APP_PATH" "$TMP_APPLESCRIPT"
+rm -f "$TMP_APPLESCRIPT"
+
+# ── Info.plist ───────────────────────────────────────────────
+PLIST="$APP_PATH/Contents/Info.plist"
+PB=/usr/libexec/PlistBuddy
+plist_set() { # clé valeur [type]
+    "$PB" -c "Set :$1 $2" "$PLIST" 2>/dev/null \
+        || "$PB" -c "Add :$1 ${3:-string} $2" "$PLIST"
+}
+plist_set CFBundleIdentifier "$BUNDLE_ID"
+plist_set CFBundleName "$APP_NAME"
+plist_set CFBundleDisplayName "$APP_NAME"
+plist_set CFBundleIconFile amc
+plist_set CFBundleShortVersionString 1.0
+plist_set CFBundleVersion 1
+plist_set NSAppleEventsUsageDescription \
+    "Lance le conteneur AMC dans le Terminal."
 
 # ── Icône ────────────────────────────────────────────────────
 echo -e "${GREEN}→ Création de l'icône...${NC}"
@@ -158,8 +145,19 @@ if [ "$ICON_OK" = false ]; then
     [ -f "$TERMINAL_ICON" ] && cp "$TERMINAL_ICON" "$APP_PATH/Contents/Resources/amc.icns"
 fi
 
+# ── Signature (ad hoc) ───────────────────────────────────────
+# Obligatoire pour que le bundle soit lançable depuis le Finder.
+# À refaire après toute modif du contenu (icône, Info.plist…).
+echo -e "${GREEN}→ Signature de l'application...${NC}"
+codesign --force --deep --sign - "$APP_PATH" 2>/dev/null \
+    && codesign --verify --deep "$APP_PATH" 2>/dev/null \
+    && echo -e "${GREEN}  ✓ Application signée${NC}" \
+    || echo -e "${YELLOW}  ⚠ Signature échouée — l'app pourrait ne pas se lancer${NC}"
+
+# Retire l'éventuel attribut de quarantaine
+xattr -dr com.apple.quarantine "$APP_PATH" 2>/dev/null || true
+
 # ── Finalisation ─────────────────────────────────────────────
-touch "$APP_PATH"
 
 echo ""
 echo -e "${GREEN}✅  $APP_NAME.app créé avec succès !${NC}"
