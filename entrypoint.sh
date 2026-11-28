@@ -24,7 +24,10 @@ NQCM_DEST="$TEXMFLOCAL/tex/latex/nQcm"
 if [ -d "$NQCM_SRC" ] && [ "$(ls -A $NQCM_SRC 2>/dev/null)" ]; then
     echo -e "${GREEN}→ Installation de la classe nQCM dans $NQCM_DEST${NC}"
     mkdir -p "$NQCM_DEST"
-    rsync -a --checksum "$NQCM_SRC/" "$NQCM_DEST/"
+    # -rlt au lieu de -a : pas de chmod sur les symlinks (ENOTSUP sur l'overlay
+    # Docker) ; on exclut les dossiers cachés (.git, .kilo/.opencode/node_modules)
+    # qui n'ont rien à faire dans TEXMFLOCAL.
+    rsync -rlt --checksum --exclude '.*' "$NQCM_SRC/" "$NQCM_DEST/"
     # Le fichier est nQCM.sty mais certains documents écrivent
     # \usepackage{nQcm} : macOS est insensible à la casse, Linux non.
     # On expose les deux orthographes.
