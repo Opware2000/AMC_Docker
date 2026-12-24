@@ -99,6 +99,7 @@ services:
     volumes:
       - /chemin/vers/nQcm:/nqcm:ro
       - /chemin/vers/CONTROLES:/amc/controles
+      - /chemin/vers/QCM:/QCM
       - amc-data:/root/.AMC.d
 
     shm_size: '256mb'

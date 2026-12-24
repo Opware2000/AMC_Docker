@@ -267,8 +267,8 @@ avec Docker**.
 Le service `amc-web` vit dans le même `docker-compose.yml`, sous le profil
 `webapp` : `./launch-gtk.sh` (profil par défaut) ne le lance donc jamais. Il partage
 avec la GUI les **projets** (`CONTROLES` → `/amc/controles`, via
-`AMC_PROJECTSDIR`), la **configuration AMC** (volume `amc-data` → `/root/.AMC.d`)
-et le dossier nQCM (`/nqcm`).
+`AMC_PROJECTSDIR`), la **configuration AMC** (volume `amc-data` → `/root/.AMC.d`),
+le dossier nQCM (`/nqcm`) et le dépôt QCM (`/QCM`).
 
 Pour **personnaliser la GUI** (templates HTML, CSS, JS), déposez vos fichiers
 dans `webapp/overrides/` en reproduisant l'arborescence cible (`/amc-web/`) :
